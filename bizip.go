@@ -132,8 +132,10 @@ func (bz *Bizip) init() error {
 }
 
 func (bz *Bizip) createOutputWriter(outputName string) (io.Writer, func() error, error) {
-	// We shouldn't overwrite existing file.
-	outputFile, err := os.OpenFile(bz.Output, os.O_EXCL|os.O_CREATE|os.O_WRONLY|os.O_TRUNC, os.ModePerm)
+	// We shouldn't overwrite existing file. The output may hold decrypted forensic data,
+	// so on Unix only the owner may read or write it. On Windows the mode only
+	// controls the read-only attribute and the file inherits the directory's ACL.
+	outputFile, err := os.OpenFile(bz.Output, os.O_EXCL|os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to create output file. path: '%s' error: %w", bz.Output, err)
 	}
