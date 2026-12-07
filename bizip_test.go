@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/alexmullins/zip"
@@ -274,6 +275,28 @@ func TestCreateOutputWriter(t *testing.T) {
 			err = outputFile.Close()
 			require.NoError(t, err)
 		})
+	}
+}
+
+func TestCreateOutputWriterRestrictsPermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix permission bits do not apply on Windows")
+	}
+
+	for _, unzip := range []bool{false, true} {
+		bz := Bizip{
+			Output: filepath.Join(t.TempDir(), "output"),
+			Unzip:  unzip,
+			Log:    func(_ string, _ ...interface{}) {},
+		}
+
+		_, closeOutputWriter, err := bz.createOutputWriter("test_file")
+		require.NoError(t, err)
+		require.NoError(t, closeOutputWriter())
+
+		info, err := os.Stat(bz.Output)
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm(), "unzip=%v", unzip)
 	}
 }
 
